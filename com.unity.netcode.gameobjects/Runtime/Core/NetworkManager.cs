@@ -871,6 +871,62 @@ namespace Unity.Netcode
             return result;
         }
 
+         public void ReconnectClient(ulong oldClientId, ulong newClientId)
+        {
+            PendingClients.Remove(oldClientId);
+
+            if (ConnectedClients.TryGetValue(oldClientId, out var networkClient))
+            {
+                if (IsServer)
+                {
+                    var playerObject = networkClient.PlayerObject;
+                    if (playerObject != null)
+                    {
+                        playerObject.OwnerClientId = newClientId;
+                        playerObject.ChangeOwnership(newClientId);
+                    }
+
+                    for (var i = networkClient.OwnedObjects.Count - 1; i >= 0; i--)
+                    {
+                        var ownedObject = networkClient.OwnedObjects[i];
+                        if (ownedObject != null)
+                        {
+                            ownedObject.ChangeOwnership(newClientId);
+                        }
+                    }
+
+
+                    foreach (var sobj in SpawnManager.SpawnedObjectsList)
+                    {
+                        if (sobj.Observers.Remove(oldClientId))
+                        {
+                            sobj.Observers.Add(newClientId);
+                        }
+                    }
+                }
+
+                for (var i = 0; i < ConnectedClientsList.Count; i++)
+                {
+                    if (ConnectedClientsList[i].ClientId == oldClientId)
+                    {
+                        ConnectedClientsList[i].ClientId = newClientId;
+                    }
+                }
+
+                for (var i = 0; i < m_ConnectedClientIds.Count; i++)
+                {
+                    if (m_ConnectedClientIds[i] == oldClientId)
+                    {
+                        m_ConnectedClientIds[i] = newClientId;
+                    }
+                }
+
+                m_ConnectedClients.Remove(oldClientId);
+                m_ConnectedClients[newClientId] = networkClient;
+            }
+        }
+
+
         /// <summary>
         /// Starts a Hostless peer to peer game
         /// </summary>
